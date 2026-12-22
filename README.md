@@ -1,100 +1,78 @@
-# Webrium docker image
+# Webrium Docker images
 
-## About this image
+PHP-FPM + nginx + Composer in one container, based on the official `php` image
+(Debian trixie). nginx is the current stable release from nginx.org. Rebuilt, tested and published every week by GitHub Actions.
 
-This Docker image is based on the Ubuntu 24.04 distribution and features PHP version 8.4, Nginx web server, and BunJs installed within it. It is designed to serve as a comprehensive hosting platform for various PHP frameworks and websites. The primary focus of this image is to host websites and applications built on the Webrium framework. With its pre-installed components and dependencies, this Docker image streamlines the deployment process of PHP-based applications, enabling users to get started quickly and efficiently.
+## Tags
 
-## Description
+| Tag | Content |
+|---|---|
+| `ghcr.io/webrium/php:8.5` (`latest`) | PHP 8.5 |
+| `ghcr.io/webrium/php:8.5-ffmpeg` | PHP 8.5 + ffmpeg |
+| `ghcr.io/webrium/php:8.4` | PHP 8.4 |
+| `ghcr.io/webrium/php:8.4-ffmpeg` | PHP 8.4 + ffmpeg |
 
-This image includes `Nginx`, `PHP`, `Bun`
+Every publish also gets a dated tag such as `8.5-20261228.12`. Use one to go back
+to an earlier build.
 
-You can easily set up and use your server without the need for configuration, but if needed, you can easily customize nginx and php configurations. The config files are located in the `config` directory
+The platform is `linux/amd64`.
 
-You can edit the `docker-compose.yml` file to change the default ports
+## Use
 
-## Install
-```
-git clone https://github.com/webrium/docker-image.git webrium
-cd webrium
-git clone https://github.com/webrium/webrium src
-cp src/.env.example src/.env
-```
-#### Then:
+See [`examples/webrium/docker-compose.yml`](examples/webrium/docker-compose.yml).
 
-```
-docker compose up -d
-```
+- Site root: `/var/www/html`, web root: `/var/www/html/public`
+- Only `public/index.php` runs PHP. Other `.php` files and hidden files return 404.
+- PHP runs as `www-data`, so writable folders (such as `storage/`) must be writable by it.
 
-### Available tags:
+| Variable | Default |
+|---|---|
+| `PHP_MEMORY_LIMIT` | `256M` |
+| `PHP_UPLOAD_LIMIT` (PHP and nginx) | `32M` |
+| `PHP_FPM_MAX_CHILDREN` (3 or more) | `10` |
+| `TZ` | `UTC` |
 
-  ``nitrocc/webrium:php8.4``
-  
-  
+Extensions: bcmath, bz2, curl, exif, gd, gmp, intl, ldap, mbstring, mysqli,
+opcache, pcntl, pdo_mysql, pdo_pgsql, pdo_sqlite, pgsql, redis, soap, xml, xsl, zip.
 
-## Suggested web server configuration
+`imap` is not included: its C library is no longer part of Debian.
 
-default.conf:
-```NGINX
+### Customise in your own project
 
-map $http_x_forwarded_proto $https_flag {
-    default off;
-    https on;
-}
-
-server{
-        listen 80;
-        root /var/www/html/public;
-        index index.html index.php;
-        server_name localhost;
-
-        location ~ \.php$ {
-                autoindex on;
-                try_files $uri =404;
-                fastcgi_split_path_info ^(.+\.php)(/.+)$;
-                fastcgi_param HTTPS $https_flag;
-                fastcgi_pass 127.0.0.1:9000;
-                fastcgi_index index.php;
-                include fastcgi_params;
-                fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
-                fastcgi_param PATH_INFO $fastcgi_path_info;
-        }
-
-        location / {
-                try_files $uri $uri/ /index.php?$query_string;
-                gzip_static on;
-        }
-
-        location ^~ /phpmyadmin/ {
-                proxy_pass http://phpmyadmin/;
-                absolute_redirect off;
-        }
-}
-
+```dockerfile
+FROM ghcr.io/webrium/php:8.5
+COPY nginx-site.conf /etc/nginx/conf.d/default.conf
+COPY php.ini /usr/local/etc/php/conf.d/zzz-site.ini
+# extra extension
+RUN install-php-extensions imagick
+# Bun, only if the project needs it
+COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 ```
 
-## Proxy server to docker container
+Extra long-running processes go in `/etc/supervisor/conf.d/*.conf`.
 
-```NGINX
-server {
-  listen 80;
-  server_name your_domain.com;
+## Updating servers
 
-   location / {
-    proxy_pass http://localhost:8080;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-  }
-}
+A new image does not change running containers. On each server:
 
+```bash
+docker compose pull && docker compose up -d
 ```
 
+A project that builds its own image on top of this one needs
+`docker compose build --pull --no-cache && docker compose up -d`.
 
-### For custom domain for phpmyadmin in docker-compose.yml
+## Maintenance
 
-in to the environment
-```
-   - UPLOAD_LIMIT=60M
-   - PMA_HOST=db
-   - PMA_ABSOLUTE_URI=https://phpmyadmin/phpmyadmin/
-```
+- GitHub disables scheduled workflows in a public repository after 60 days without
+  repository activity. Re-enable it in the Actions tab.
+- Add a new PHP version to the matrix in `.github/workflows/build.yml`.
+- Build and test locally:
+  ```bash
+  docker build --build-arg PHP_VERSION=8.5 --target base -t candidate image/
+  tests/smoke.sh candidate 8.5 base
+  ```
+
+## Old images
+
+The `nitrocc/webrium` tags on Docker Hub are deprecated and no longer updated.

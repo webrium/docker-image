@@ -1,0 +1,17 @@
+# Copy next to a "src" folder that holds the site (git clone of webrium/webrium).
+#   docker compose up -d
+#   docker compose exec web composer install
+# Update to the newest image later:
+#   docker compose pull && docker compose up -d
+services:
+  web:
+    image: ghcr.io/webrium/php:8.5   # use :8.5-ffmpeg if the site needs ffmpeg
+    restart: always
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./src:/var/www/html
+    environment:
+      PHP_UPLOAD_LIMIT: 32M
+      PHP_MEMORY_LIMIT: 256M
+      TZ: UTC
