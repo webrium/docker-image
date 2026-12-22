@@ -1,0 +1,22 @@
+# nginx and PHP-FPM in separate containers.
+# Copy this and nginx.conf next to a "src" folder that holds the site.
+#   docker compose up -d
+services:
+  php:
+    image: ghcr.io/webrium/php:8.5-fpm
+    restart: always
+    volumes:
+      - ./src:/var/www/html
+    environment:
+      PHP_UPLOAD_LIMIT: 32M
+
+  web:
+    image: nginx:stable-alpine
+    restart: always
+    depends_on:
+      - php
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./src:/var/www/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro

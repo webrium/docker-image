@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
-# Usage: tests/smoke.sh IMAGE PHP_VERSION [base|ffmpeg]
+# Usage: tests/smoke.sh IMAGE PHP_VERSION [base|ffmpeg|fpm]
 set -euo pipefail
 
 image=$1
 php_version=$2
 variant=${3:-base}
 name="smoke-$$"
+examples=$(cd "$(dirname "$0")/../examples" && pwd)
+# the container that answers HTTP; the fpm variant needs a second one for it
+web=$name
 site=$(mktemp -d)
 
 cleanup() {
-    docker rm -f "$name" >/dev/null 2>&1 || true
+    docker rm -f "$name" "$name-web" >/dev/null 2>&1 || true
+    docker network rm "$name" >/dev/null 2>&1 || true
     rm -rf "$site"
 }
 trap cleanup EXIT
@@ -29,9 +33,18 @@ echo 'SECRET=1' > "$site/public/.env"
 echo 'static' > "$site/public/file.txt"
 chmod -R a+rX "$site"
 
-docker run -d --name "$name" -p 127.0.0.1::80 -e PHP_UPLOAD_LIMIT=3M \
-    -v "$site:/var/www/html" "$image" >/dev/null
-url="http://$(docker port "$name" 80/tcp | head -1)"
+if [ "$variant" = fpm ]; then
+    web="$name-web"
+    docker network create "$name" >/dev/null
+    docker run -d --name "$name" --network "$name" --network-alias php -e PHP_UPLOAD_LIMIT=3M \
+        -v "$site:/var/www/html" "$image" >/dev/null
+    docker run -d --name "$web" --network "$name" -p 127.0.0.1::80 -v "$site:/var/www/html:ro" \
+        -v "$examples/fpm/nginx.conf:/etc/nginx/conf.d/default.conf:ro" nginx:stable-alpine >/dev/null
+else
+    docker run -d --name "$name" -p 127.0.0.1::80 -e PHP_UPLOAD_LIMIT=3M \
+        -v "$site:/var/www/html" "$image" >/dev/null
+fi
+url="http://$(docker port "$web" 80/tcp | head -1)"
 
 status=""
 for _ in $(seq 60); do
@@ -51,8 +64,11 @@ body=$(curl -fsS "$url/")
 [ "$(code "$url/.env")" = 404 ] || fail ".env is served"
 [ "$(code "$url/other.php")" = 404 ] || fail "other .php is served"
 
-head -c 4000000 /dev/zero > "$site/big"
-[ "$(code --data-binary "@$site/big" "$url/")" = 413 ] || fail "upload limit is not applied to nginx"
+# with a separate web server the body limit is set in its own config
+if [ "$variant" != fpm ]; then
+    head -c 4000000 /dev/zero > "$site/big"
+    [ "$(code --data-binary "@$site/big" "$url/")" = 413 ] || fail "upload limit is not applied to nginx"
+fi
 
 modules=$(docker exec "$name" php -m)
 for ext in bcmath bz2 curl exif gd gmp intl ldap mbstring mysqli pcntl pdo_mysql \
@@ -61,8 +77,8 @@ for ext in bcmath bz2 curl exif gd gmp intl ldap mbstring mysqli pcntl pdo_mysql
 done
 
 docker exec "$name" composer --version >/dev/null || fail "composer"
-docker exec "$name" nginx -v
-docker exec "$name" nginx -t -q || fail "nginx config"
+docker exec "$web" nginx -v
+docker exec "$web" nginx -t -q || fail "nginx config"
 docker exec "$name" php-fpm -t || fail "php-fpm config"
 
 if [ "$variant" = ffmpeg ]; then
