@@ -5,7 +5,7 @@
 #   docker compose pull && docker compose up -d
 services:
   web:
-    image: ghcr.io/webrium/php:8.5   # use :8.5-ffmpeg if the site needs ffmpeg
+    image: ghcr.io/webrium/php:8.5
     restart: always
     ports:
       - "127.0.0.1:8080:80"

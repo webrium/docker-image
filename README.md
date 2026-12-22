@@ -1,6 +1,6 @@
 # Webrium Docker images
 
-PHP-FPM + nginx + Composer in one container, based on the official `php` image
+PHP-FPM + nginx + Composer in one container (or PHP-FPM without nginx), based on the official `php` image
 (Debian trixie). nginx is the current stable release from nginx.org. Rebuilt, tested and published every week by GitHub Actions.
 
 ## Tags
@@ -8,9 +8,9 @@ PHP-FPM + nginx + Composer in one container, based on the official `php` image
 | Tag | Content |
 |---|---|
 | `ghcr.io/webrium/php:8.5` (`latest`) | PHP 8.5 |
-| `ghcr.io/webrium/php:8.5-ffmpeg` | PHP 8.5 + ffmpeg |
+| `ghcr.io/webrium/php:8.5-fpm` | PHP 8.5, no nginx |
 | `ghcr.io/webrium/php:8.4` | PHP 8.4 |
-| `ghcr.io/webrium/php:8.4-ffmpeg` | PHP 8.4 + ffmpeg |
+| `ghcr.io/webrium/php:8.4-fpm` | PHP 8.4, no nginx |
 
 Every publish also gets a dated tag such as `8.5-20261228.12`. Use one to go back
 to an earlier build.
@@ -37,12 +37,21 @@ opcache, pcntl, pdo_mysql, pdo_pgsql, pdo_sqlite, pgsql, redis, soap, xml, xsl, 
 
 `imap` is not included: its C library is no longer part of Debian.
 
+### Without nginx (`-fpm` tags)
+
+PHP-FPM listens on port 9000 and the web server runs in its own container. See
+[`examples/fpm`](examples/fpm): both containers mount the site at `/var/www/html`.
+Never publish port 9000 outside the Docker network. The notes above about
+`index.php` and the nginx upload limit depend on your web server config here.
+
 ### Customise in your own project
 
 ```dockerfile
 FROM ghcr.io/webrium/php:8.5
 COPY nginx-site.conf /etc/nginx/conf.d/default.conf
 COPY php.ini /usr/local/etc/php/conf.d/zzz-site.ini
+# system packages, e.g. ffmpeg
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 # extra extension
 RUN install-php-extensions imagick
 # Bun, only if the project needs it
