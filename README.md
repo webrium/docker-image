@@ -8,10 +8,8 @@ PHP-FPM + nginx + Composer in one container (or PHP-FPM without nginx), based on
 | Tag | Content |
 |---|---|
 | `ghcr.io/webrium/php:8.5` (`latest`) | PHP 8.5 |
-| `ghcr.io/webrium/php:8.5-ffmpeg` | PHP 8.5 + ffmpeg |
 | `ghcr.io/webrium/php:8.5-fpm` | PHP 8.5, no nginx |
 | `ghcr.io/webrium/php:8.4` | PHP 8.4 |
-| `ghcr.io/webrium/php:8.4-ffmpeg` | PHP 8.4 + ffmpeg |
 | `ghcr.io/webrium/php:8.4-fpm` | PHP 8.4, no nginx |
 
 Every publish also gets a dated tag such as `8.5-20261228.12`. Use one to go back
@@ -52,6 +50,8 @@ Never publish port 9000 outside the Docker network. The notes above about
 FROM ghcr.io/webrium/php:8.5
 COPY nginx-site.conf /etc/nginx/conf.d/default.conf
 COPY php.ini /usr/local/etc/php/conf.d/zzz-site.ini
+# system packages, e.g. ffmpeg
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 # extra extension
 RUN install-php-extensions imagick
 # Bun, only if the project needs it

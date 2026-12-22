@@ -68,12 +68,3 @@ STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
     CMD curl -fsS http://127.0.0.1:8081/fpm-ping || exit 1
 CMD ["start-app"]
-
-# ---- ffmpeg: base + ffmpeg, for sites that process media --------------------
-FROM base AS ffmpeg
-
-RUN set -eux; \
-    export DEBIAN_FRONTEND=noninteractive; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends ffmpeg; \
-    rm -rf /var/lib/apt/lists/*

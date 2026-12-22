@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: tests/smoke.sh IMAGE PHP_VERSION [base|ffmpeg|fpm]
+# Usage: tests/smoke.sh IMAGE PHP_VERSION [base|fpm]
 set -euo pipefail
 
 image=$1
@@ -80,9 +80,5 @@ docker exec "$name" composer --version >/dev/null || fail "composer"
 docker exec "$web" nginx -v
 docker exec "$web" nginx -t -q || fail "nginx config"
 docker exec "$name" php-fpm -t || fail "php-fpm config"
-
-if [ "$variant" = ffmpeg ]; then
-    docker exec "$name" ffmpeg -version >/dev/null || fail "ffmpeg"
-fi
 
 echo "OK: $image"
