@@ -1,8 +1,0 @@
-services:
- web:
-  image: nitrocc/webrium:php8.4.core
-  build:
-   dockerfile: ./build.Dockerfile
-   context: .
-  volumes:
-   - ./src/:/var/www/html/

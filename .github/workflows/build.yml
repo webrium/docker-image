@@ -1,0 +1,52 @@
+name: Build images
+
+on:
+  schedule:
+    - cron: '17 3 * * 1' # every Monday, 03:17 UTC
+  workflow_dispatch:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.5', '8.4']
+        variant: [base, ffmpeg]
+    env:
+      PHP: ${{ matrix.php }}
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: |
+          docker build --pull --no-cache \
+            --build-arg PHP_VERSION="$PHP" --target "$VARIANT" \
+            -t candidate image/
+
+      - name: Test
+        run: tests/smoke.sh candidate "$PHP" "$VARIANT"
+
+      # only the default branch publishes; other branches and PRs just build and test
+      - name: Publish
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          repo="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/php"
+          tag="$PHP"
+          [ "$VARIANT" = base ] || tag="$PHP-$VARIANT"
+          tags=("$tag" "$tag-$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER")
+          [ "$tag" != 8.5 ] || tags+=(latest)
+          for t in "${tags[@]}"; do
+            docker tag candidate "$repo:$t"
+            docker push "$repo:$t"
+          done
