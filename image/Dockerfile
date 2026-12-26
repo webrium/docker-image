@@ -13,14 +13,23 @@ ENV PHP_MEMORY_LIMIT=256M \
     TZ=UTC \
     COMPOSER_ALLOW_SUPERUSER=1
 
-RUN set -eux; \
+# The official image has no pecl since PHP 8.6, PIE replaces it for redis.
+# PIE is only mounted for this step, it is not kept in the image.
+RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin/pie \
+    set -eux; \
     export DEBIAN_FRONTEND=noninteractive; \
     apt-get update; \
     apt-get upgrade -y; \
     apt-get install -y --no-install-recommends git unzip zip; \
     install-php-extensions \
-        bcmath bz2 exif gd gmp intl ldap mysqli opcache \
-        pcntl pdo_mysql pdo_pgsql pgsql redis soap xsl zip; \
+        bcmath bz2 exif gd gmp intl ldap mbstring mysqli opcache \
+        pcntl pdo_mysql pdo_pgsql pgsql soap xsl zip; \
+    if command -v pecl; then \
+        install-php-extensions redis; \
+    else \
+        pie install phpredis/phpredis; \
+        rm -rf /root/.pie /root/.config/pie /root/.composer; \
+    fi; \
     cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"; \
     rm -rf /var/lib/apt/lists/*
 
