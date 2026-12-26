@@ -7,6 +7,7 @@ PHP-FPM + nginx + Composer in one container (or PHP-FPM without nginx), based on
 
 | Tag | Content |
 |---|---|
+| `ghcr.io/webrium/php:8.6-fpm` | PHP 8.6, no nginx (there is no 8.6 image with nginx) |
 | `ghcr.io/webrium/php:8.5` (`latest`) | PHP 8.5 |
 | `ghcr.io/webrium/php:8.5-fpm` | PHP 8.5, no nginx |
 | `ghcr.io/webrium/php:8.4` | PHP 8.4 |
